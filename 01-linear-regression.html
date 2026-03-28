@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>线性拟合学习器 y = kx + b</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+    />
+    <style>
+      :root {
+        --bg: #0f172a;
+        --panel: #111827;
+        --text: #e5e7eb;
+        --muted: #94a3b8;
+        --line: #22d3ee;
+        --point: #f97316;
+        --axis: #475569;
+        --grid: #1f2937;
+        --good: #22c55e;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: radial-gradient(circle at top, #1e293b, var(--bg) 60%);
+        color: var(--text);
+      }
+
+      .container {
+        max-width: 980px;
+        margin: 24px auto;
+        padding: 0 16px 24px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+      }
+
+      .desc {
+        color: var(--muted);
+        margin-bottom: 20px;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: 16px;
+      }
+
+      .card {
+        background: color-mix(in oklab, var(--panel) 88%, black);
+        border: 1px solid #1f2937;
+        border-radius: 12px;
+        padding: 14px;
+      }
+
+      .controls .row {
+        margin-bottom: 14px;
+      }
+
+      .label-line {
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        margin-bottom: 6px;
+      }
+
+      input[type="range"] {
+        width: 100%;
+      }
+
+      button {
+        width: 100%;
+        margin-top: 8px;
+        border: 0;
+        border-radius: 8px;
+        background: #334155;
+        color: white;
+        padding: 10px 12px;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: #475569;
+      }
+
+      .metric {
+        margin-top: 10px;
+        font-size: 14px;
+      }
+
+      .metric strong {
+        color: var(--good);
+      }
+
+      canvas {
+        width: 100%;
+        height: 520px;
+        background: #020617;
+        border: 1px solid #1f2937;
+        border-radius: 12px;
+      }
+
+      .hint {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 8px;
+      }
+
+      .formula {
+        margin-top: 12px;
+        padding: 10px;
+        border: 1px solid #273449;
+        border-radius: 8px;
+        background: #0b1220;
+        color: #cbd5e1;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .formula .title {
+        color: #e2e8f0;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+
+      .formula code {
+        color: #67e8f9;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      .formula .katex-display {
+        margin: 0.35em 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+      }
+
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        canvas {
+          height: 460px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>线性拟合学习器：y = kx + b</h1>
+      <div class="desc">
+        通过调节参数 k 和 b，让蓝色直线尽可能贴合橙色随机点。先手动感受“损失函数”的变化。
+      </div>
+
+      <div class="layout">
+        <section class="card controls">
+          <div class="row">
+            <div class="label-line">
+              <label for="kRange">斜率 k</label>
+              <span id="kValue">1.00</span>
+            </div>
+            <input id="kRange" type="range" min="-5" max="5" step="0.01" value="1" />
+          </div>
+
+          <div class="row">
+            <div class="label-line">
+              <label for="bRange">截距 b</label>
+              <span id="bValue">0.00</span>
+            </div>
+            <input id="bRange" type="range" min="-10" max="10" step="0.01" value="0" />
+          </div>
+
+          <button id="regenBtn">重新生成随机点</button>
+          <button id="resetBtn">重置参数 k=1, b=0</button>
+
+          <div class="metric">当前 MSE: <strong id="mseValue">0.0000</strong></div>
+          <div class="hint">
+            小技巧：点是由“隐藏真实直线 + 噪声”生成的。你可以尝试凭感觉把 MSE 调小。
+          </div>
+          <div class="formula">
+            <div class="title">MSE 含义与计算</div>
+            <div>$$\mathrm{MSE}=\frac{1}{N}\sum_{i=1}^{N}\left(kx_i+b-y_i\right)^2$$</div>
+          </div>
+        </section>
+
+        <section>
+          <canvas id="plot" width="620" height="520"></canvas>
+        </section>
+      </div>
+    </div>
+
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    ></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        renderMathInElement(document.body, {
+          throwOnError: false,
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "\\(", right: "\\)", display: false }
+          ]
+        });
+      });
+
+      const canvas = document.getElementById("plot");
+      const ctx = canvas.getContext("2d");
+
+      const kRange = document.getElementById("kRange");
+      const bRange = document.getElementById("bRange");
+      const kValue = document.getElementById("kValue");
+      const bValue = document.getElementById("bValue");
+      const mseValue = document.getElementById("mseValue");
+      const regenBtn = document.getElementById("regenBtn");
+      const resetBtn = document.getElementById("resetBtn");
+
+      const world = { minX: -10, maxX: 10, minY: -10, maxY: 10 };
+      const points = [];
+
+      function worldToCanvas(x, y) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const cx = ((x - world.minX) / (world.maxX - world.minX)) * w;
+        const cy = h - ((y - world.minY) / (world.maxY - world.minY)) * h;
+        return { x: cx, y: cy };
+      }
+
+      function drawGrid() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = "#1f2937";
+        ctx.lineWidth = 1;
+        for (let i = Math.ceil(world.minX); i <= world.maxX; i++) {
+          const p1 = worldToCanvas(i, world.minY);
+          const p2 = worldToCanvas(i, world.maxY);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+        for (let j = Math.ceil(world.minY); j <= world.maxY; j++) {
+          const p1 = worldToCanvas(world.minX, j);
+          const p2 = worldToCanvas(world.maxX, j);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 1.5;
+        const xAxisL = worldToCanvas(world.minX, 0);
+        const xAxisR = worldToCanvas(world.maxX, 0);
+        const yAxisB = worldToCanvas(0, world.minY);
+        const yAxisT = worldToCanvas(0, world.maxY);
+
+        ctx.beginPath();
+        ctx.moveTo(xAxisL.x, xAxisL.y);
+        ctx.lineTo(xAxisR.x, xAxisR.y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(yAxisB.x, yAxisB.y);
+        ctx.lineTo(yAxisT.x, yAxisT.y);
+        ctx.stroke();
+      }
+
+      function drawPoints() {
+        ctx.fillStyle = "#f97316";
+        for (const p of points) {
+          const c = worldToCanvas(p.x, p.y);
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawLine(k, b) {
+        const x1 = world.minX;
+        const x2 = world.maxX;
+        const y1 = k * x1 + b;
+        const y2 = k * x2 + b;
+        const p1 = worldToCanvas(x1, y1);
+        const p2 = worldToCanvas(x2, y2);
+
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
+
+      function randomIn(min, max) {
+        return Math.random() * (max - min) + min;
+      }
+
+      function generatePoints(n = 30) {
+        points.length = 0;
+        const trueK = randomIn(-2.5, 2.5);
+        const trueB = randomIn(-4, 4);
+        const noiseAmp = 1.2;
+
+        for (let i = 0; i < n; i++) {
+          const x = randomIn(world.minX + 1, world.maxX - 1);
+          const y = trueK * x + trueB + randomIn(-noiseAmp, noiseAmp);
+          points.push({ x, y });
+        }
+      }
+
+      function mse(k, b) {
+        let sum = 0;
+        for (const p of points) {
+          const pred = k * p.x + b;
+          const err = pred - p.y;
+          sum += err * err;
+        }
+        return points.length ? sum / points.length : 0;
+      }
+
+      function render() {
+        const k = Number(kRange.value);
+        const b = Number(bRange.value);
+        kValue.textContent = k.toFixed(2);
+        bValue.textContent = b.toFixed(2);
+        mseValue.textContent = mse(k, b).toFixed(4);
+
+        drawGrid();
+        drawPoints();
+        drawLine(k, b);
+      }
+
+      kRange.addEventListener("input", render);
+      bRange.addEventListener("input", render);
+
+      regenBtn.addEventListener("click", () => {
+        generatePoints();
+        render();
+      });
+
+      resetBtn.addEventListener("click", () => {
+        kRange.value = "1";
+        bRange.value = "0";
+        render();
+      });
+
+      generatePoints();
+      render();
+    </script>
+  </body>
+</html>
