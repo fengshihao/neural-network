@@ -10,7 +10,7 @@
 
 - `assets/lesson-common.css` — 各课共用样式
 - `js/nn-lesson.js` — 共用工具（坐标变换、网格、损失曲线、线搜索、早停、KaTeX 初始化）
-- `js/lesson-01-linear.js` / `js/lesson-02-poly.js` — 各课逻辑
+- `js/lesson-01-linear.js` / `js/lesson-02-poly.js` / `js/lesson-03-classify.js` — 各课逻辑
 
 若用 `file://` 打开，请保持上述路径相对 HTML 不变；需要本地服务时可在项目根执行：`python3 -m http.server 8080`。
 
@@ -18,7 +18,8 @@
 |------|------|
 | `01-linear-regression.html` | 第一课：线性回归 \(y=kx+b\)，MSE，梯度下降与早停 |
 | `02-polynomial-regression.html` | 第二课：多项式回归 / 特征扩展，拟合隐藏二次曲线 |
-| （计划）`03-...` | 第三课：分类 |
+| `03-logistic-2d.html` | 第三课：二维二分类，sigmoid + 交叉熵，直线决策边界 |
+| `js/lesson-03-classify.js` | 第三课逻辑 |
 
 ## 第一课要点
 
@@ -28,3 +29,8 @@
 
 - 数据由隐藏二次曲线 + 噪声生成；模型 \(\hat y(x)=\sum_{j=0}^D w_j x^j\)，可调次数 \(D\)
 - \(D=1\) 体会欠拟合；\(D\ge 2\) 可拟合曲线；展示 \(\partial L/\partial w_j\) 与特征向量 \(\phi(x)\) 思路
+
+## 第三课要点
+
+- 两类高斯团随机中心；逻辑回归 \(P(y{=}1)=\sigma(w_0+w_1x+w_2y)\)，平均 BCE 损失
+- 画布上显示决策边界（\(P=0.5\)）与分类准确率；梯度形式 \((\hat p-y)\phi\)

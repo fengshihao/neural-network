@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>第三课 · 二分类与逻辑回归</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+    <link rel="stylesheet" href="assets/lesson-common.css" />
+  </head>
+  <body>
+    <div class="container">
+      <nav class="lesson-nav">
+        <a href="index.html">目录</a>
+        · <a href="01-linear-regression.html">第一课 · 直线回归</a>
+        · <a href="02-polynomial-regression.html">第二课 · 多项式</a>
+        · <strong>第三课 · 分类</strong>
+      </nav>
+
+      <h1>第三课：平面二分类与逻辑回归</h1>
+      <div class="desc">
+        橙色 / 蓝色两类点（二维高斯团 + 随机中心）。模型：
+        \(P(y{=}1\mid x)=\sigma(w_0+w_1 x+w_2 y)\)，\(\sigma\) 为 sigmoid。损失为平均<strong>二元交叉熵</strong>（BCE）。青色线为
+        \(P=0.5\) 的<strong>决策边界</strong>（直线）。训练机制仍与前两课相同：批量梯度 + 线搜索 + 早停。
+      </div>
+
+      <div class="layout">
+        <section class="card controls">
+          <div class="row">
+            <div class="label-line">
+              <label for="lrRange">学习率 \(\eta\)</label>
+              <span id="lrValue">0.5</span>
+            </div>
+            <input id="lrRange" type="range" min="0.05" max="2" step="0.05" value="0.5" />
+          </div>
+
+          <div class="row">
+            <div class="label-line">
+              <label for="speedRange">每帧更新步数</label>
+              <span id="speedValue">6</span>
+            </div>
+            <input id="speedRange" type="range" min="1" max="25" step="1" value="6" />
+          </div>
+
+          <div class="btn-row">
+            <button type="button" id="trainToggle" class="btn-train">开始自动训练</button>
+            <button type="button" id="stepBtn">单步梯度下降</button>
+          </div>
+          <button type="button" id="clearLossBtn">清空损失曲线</button>
+          <button type="button" id="regenBtn">重新生成随机点</button>
+          <button type="button" id="resetWBtn">权重清零</button>
+
+          <div class="metric">
+            当前 BCE: <strong id="lossValue">0.0000</strong> · 分类准确率: <strong id="accValue">—</strong>
+          </div>
+          <div class="metric-sub">
+            训练步数: <span id="stepCount">0</span> · \(\|\nabla L\|\): <span id="gradNorm">—</span>
+          </div>
+          <div class="metric-sub" id="weightLine"></div>
+          <div class="metric-sub" id="earlyStopLine">早停：<span id="earlyStopText">—</span></div>
+
+          <canvas id="lossPlot" width="292" height="110" aria-label="BCE 曲线"></canvas>
+
+          <div class="hint">
+            点颜色表示真实类别；算法只看到坐标与标签。若两类重叠较多，BCE 难降到很低、准确率也可能不上
+            100%，属正常现象。
+          </div>
+
+          <div class="formula">
+            <div class="title">模型与平均 BCE（与代码一致）</div>
+            <div>
+              $$z=w_0+w_1 x+w_2 y,\quad \sigma(z)=\frac{1}{1+e^{-z}},\quad
+              L=\frac{1}{N}\sum_{i=1}^{N}\Bigl[-y_i\log \hat p_i-(1-y_i)\log(1-\hat p_i)\Bigr],\ \hat p_i=\sigma(z_i)$$
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <canvas id="plot" width="620" height="520"></canvas>
+        </section>
+      </div>
+
+      <details class="theory-details">
+        <summary>原理：从回归到分类——换损失，不换「对 \(w\) 仍线性」</summary>
+        <div class="theory">
+          <p>
+            记 \(\phi=(1,x,y)^\top\)，\(z=\mathbf w^\top\phi\)，\(\hat p=\sigma(z)\)。标签 \(y\in\{0,1\}\)。交叉熵对每个样本鼓励 \(\hat p\) 靠近
+            \(y\)；对 \(\mathbf w\) 求梯度（链式法则经过 \(\sigma\)）可得批量形式
+          </p>
+          <div>
+            $$\nabla_{\mathbf w} L=\frac{1}{N}\sum_{i=1}^{N}(\hat p_i-y_i)\,\phi_i.$$
+          </div>
+          <p>
+            与线性回归的 \(\frac{2}{N}\sum e_i\phi_i\) 结构类似，只是把「回归残差 \(e_i\)」换成了「概率误差 \(\hat p_i-y_i\)」，且前面常数因子不同（可吸收进学习率）。决策边界由
+            \(\mathbf w^\top\phi=0\) 给出，在二维即一条直线（若数据线性不可分，直线下最优仍会有错分）。
+          </p>
+          <ul>
+            <li>这是<strong>单层</strong>、无隐层的分类器；深度网络相当于把 \(\phi\) 换成可学习的特征。</li>
+            <li>多分类常用 softmax + 多类交叉熵，思路平行。</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+    <script defer src="js/nn-lesson.js"></script>
+    <script defer src="js/lesson-03-classify.js"></script>
+  </body>
+</html>

@@ -106,7 +106,7 @@
       }
     },
 
-    drawLossHistory(lossCtx, lossCanvas, lossHistory, emptyHint) {
+    drawLossHistory(lossCtx, lossCanvas, lossHistory, emptyHint, valueLabel = "MSE") {
       const dpr = Math.min(global.devicePixelRatio || 1, 2);
       const w = lossCanvas.width;
       const h = lossCanvas.height;
@@ -148,7 +148,11 @@
       lossCtx.stroke();
       lossCtx.fillStyle = "#94a3b8";
       lossCtx.font = `${11 * dpr}px system-ui, sans-serif`;
-      lossCtx.fillText(`MSE: ${lossHistory[lossHistory.length - 1].toFixed(4)}`, 8 * dpr, 14 * dpr);
+      lossCtx.fillText(
+        `${valueLabel}: ${lossHistory[lossHistory.length - 1].toFixed(4)}`,
+        8 * dpr,
+        14 * dpr
+      );
     },
 
     lineSearchClampedKB(k, b, dk, db, lr, maxTries, kMin, kMax, bMin, bMax, mseFn) {
