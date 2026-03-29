@@ -137,6 +137,11 @@
         margin-top: 4px;
       }
 
+      .metric-sub.warn {
+        color: #fbbf24;
+        margin-top: 6px;
+      }
+
       #plot {
         width: 100%;
         height: 520px;
@@ -245,7 +250,7 @@
               <label for="kRange">斜率 \(k\)</label>
               <span id="kValue">1.00</span>
             </div>
-            <input id="kRange" type="range" min="-5" max="5" step="0.01" value="1" />
+            <input id="kRange" type="range" min="-10" max="10" step="0.01" value="1" />
           </div>
 
           <div class="row">
@@ -262,6 +267,10 @@
               <span id="lrValue">0.05</span>
             </div>
             <input id="lrRange" type="range" min="0.005" max="0.3" step="0.005" value="0.05" />
+          </div>
+          <div class="hint" style="margin-top: -6px; margin-bottom: 10px">
+            学习率过大时，MSE 可能在最优点两侧来回跳。本页每步会<strong>回溯</strong>：若一步让 MSE
+            变大，就自动把该步的步长减半重试（最多约 10 次）；仍可把 \(\eta\) 调小以更快稳定。
           </div>
 
           <div class="row">
@@ -289,6 +298,7 @@
             \(\partial L/\partial k\): <span id="gkValue">—</span> ·
             \(\partial L/\partial b\): <span id="gbValue">—</span>
           </div>
+          <div class="metric-sub warn" id="boundaryNote" hidden></div>
 
           <canvas id="lossPlot" width="292" height="110" aria-label="损失随训练步变化"></canvas>
 
@@ -425,6 +435,7 @@
       const trainToggle = document.getElementById("trainToggle");
       const stepBtn = document.getElementById("stepBtn");
       const clearLossBtn = document.getElementById("clearLossBtn");
+      const boundaryNote = document.getElementById("boundaryNote");
 
       const world = { minX: -10, maxX: 10, minY: -10, maxY: 10 };
       const points = [];
@@ -575,13 +586,35 @@
         return { dk: scale * sEx, db: scale * sE };
       }
 
+      /** 在 η、η/2、η/4 … 中选一档，使 MSE 下降最多，减轻大学习率下的震荡与边界钳制带来的跳动 */
       function gradientStep() {
+        const kMin = Number(kRange.min);
+        const kMax = Number(kRange.max);
+        const bMin = Number(bRange.min);
+        const bMax = Number(bRange.max);
         const { k, b } = getKB();
+        const L0 = mse(k, b);
         const lr = Number(lrRange.value);
         const g = gradMSE(k, b);
         lastGradK = g.dk;
         lastGradB = g.db;
-        setKB(k - lr * g.dk, b - lr * g.db);
+
+        const maxTries = 12;
+        let bestK = k;
+        let bestB = b;
+        let bestL = L0;
+        for (let t = 0; t < maxTries; t++) {
+          const alpha = lr * Math.pow(0.5, t);
+          const nk = clamp(k - alpha * g.dk, kMin, kMax);
+          const nb = clamp(b - alpha * g.db, bMin, bMax);
+          const L1 = mse(nk, nb);
+          if (L1 < bestL) {
+            bestL = L1;
+            bestK = nk;
+            bestB = nb;
+          }
+        }
+        setKB(bestK, bestB);
         trainSteps += 1;
         const L = mse(Number(kRange.value), Number(bRange.value));
         lossHistory.push(L);
@@ -659,6 +692,28 @@
         } else {
           gkValue.textContent = "—";
           gbValue.textContent = "—";
+        }
+
+        const kMin = Number(kRange.min);
+        const kMax = Number(kRange.max);
+        const bMin = Number(bRange.min);
+        const bMax = Number(bRange.max);
+        const eps = 0.02;
+        const hints = [];
+        if (k <= kMin + eps) {
+          hints.push("提示：k 已在滑杆下限附近；若损失仍偏高，最优斜率可能比当前下限更小。");
+        }
+        if (k >= kMax - eps) {
+          hints.push("提示：k 已在滑杆上限附近；若拟合仍差，最优斜率可能比当前上限更大。");
+        }
+        if (b <= bMin + eps) hints.push("b 接近滑杆下限。");
+        if (b >= bMax - eps) hints.push("b 接近滑杆上限。");
+        if (hints.length) {
+          boundaryNote.hidden = false;
+          boundaryNote.textContent = hints.join(" ");
+        } else {
+          boundaryNote.hidden = true;
+          boundaryNote.textContent = "";
         }
 
         drawGrid();
