@@ -298,12 +298,16 @@
             \(\partial L/\partial k\): <span id="gkValue">—</span> ·
             \(\partial L/\partial b\): <span id="gbValue">—</span>
           </div>
+          <div class="metric-sub" id="earlyStopLine">
+            早停：<span id="earlyStopText">—</span>
+          </div>
           <div class="metric-sub warn" id="boundaryNote" hidden></div>
 
           <canvas id="lossPlot" width="292" height="110" aria-label="损失随训练步变化"></canvas>
 
           <div class="hint">
-            自动训练时会同步更新滑杆；MSE 小于 0.5 时自动停止。你手动拖动 \(k\) 或 \(b\) 会暂停训练。重新生成点会停止训练并清空曲线。
+            自动训练时会同步更新滑杆；当<strong>连续多步</strong>里损失几乎不再下降（相对当前 MSE
+            足够小）时自动停止，见下方「早停」说明。手动拖动 \(k\) 或 \(b\) 会暂停训练。重新生成点会停止训练并清空曲线。
           </div>
 
           <div class="formula">
@@ -390,6 +394,12 @@
             <li>\(\eta\) 过小：收敛很慢。</li>
             <li>数据含噪声时，MSE 通常无法降到 0，这是正常现象。</li>
           </ul>
+          <p><strong>自动早停（改进过小）</strong></p>
+          <p>
+            记一步前后损失为 \(L_{\text{前}},L_{\text{后}}\)，单步改进 \(\Delta L=L_{\text{前}}-L_{\text{后}}\)。若 \(\Delta L\) 已小于
+            \(\max\{\varepsilon_{\text{abs}},\,\varepsilon_{\text{rel}}\cdot L_{\text{后}}\}\)，认为这一步「几乎没变好」：既照顾
+            MSE 很大时要有可见的相对下降，也照顾 MSE 很小时不被浮点噪声骗停。连续多步都如此则停止，避免死盯固定 MSE 阈值（噪声大时最优 MSE 可能仍 &gt; 0.5）。
+          </p>
         </div>
       </details>
     </div>
@@ -436,19 +446,27 @@
       const stepBtn = document.getElementById("stepBtn");
       const clearLossBtn = document.getElementById("clearLossBtn");
       const boundaryNote = document.getElementById("boundaryNote");
+      const earlyStopText = document.getElementById("earlyStopText");
 
       const world = { minX: -10, maxX: 10, minY: -10, maxY: 10 };
       const points = [];
       const lossHistory = [];
       const MAX_LOSS_POINTS = 400;
-      /** 自动训练时 MSE 低于该阈值则停止（噪声数据下通常难以到 0） */
-      const MSE_AUTO_STOP = 0.5;
+      /**
+       * 早停：连续 PLATEAU_PATIENCE 步里，单步改进 ΔL = L_before − L_after 都「太小」则停止。
+       * 阈值取 max(绝对下限, 相对下限 × L_after)：MSE 大时要求明显下降，MSE 很小时仍要求超过浮点噪声。
+       */
+      const PLATEAU_PATIENCE = 10;
+      const IMPROVE_REL_EPS = 1e-5;
+      const IMPROVE_ABS_EPS = 1e-7;
 
       let training = false;
       let rafId = 0;
       let trainSteps = 0;
       let lastGradK = null;
       let lastGradB = null;
+      let plateauCount = 0;
+      let stoppedByPlateau = false;
 
       function clamp(x, lo, hi) {
         return Math.min(hi, Math.max(lo, x));
@@ -466,6 +484,8 @@
       function stopTraining() {
         if (!training) return;
         training = false;
+        plateauCount = 0;
+        stoppedByPlateau = false;
         if (rafId) cancelAnimationFrame(rafId);
         rafId = 0;
         trainToggle.textContent = "开始自动训练";
@@ -590,6 +610,7 @@
 
       /** 在 η、η/2、η/4 … 中选一档，使 MSE 下降最多，减轻大学习率下的震荡与边界钳制带来的跳动 */
       function gradientStep() {
+        const wasAutoTraining = training;
         const kMin = Number(kRange.min);
         const kMax = Number(kRange.max);
         const bMin = Number(bRange.min);
@@ -621,8 +642,19 @@
         const L = mse(Number(kRange.value), Number(bRange.value));
         lossHistory.push(L);
         if (lossHistory.length > MAX_LOSS_POINTS) lossHistory.shift();
-        if (training && L < MSE_AUTO_STOP) {
-          training = false;
+
+        if (wasAutoTraining) {
+          const improve = L0 - L;
+          const tol = Math.max(IMPROVE_ABS_EPS, IMPROVE_REL_EPS * Math.max(L, 1e-14));
+          if (improve < tol) {
+            plateauCount += 1;
+            if (plateauCount >= PLATEAU_PATIENCE) {
+              training = false;
+              stoppedByPlateau = true;
+            }
+          } else {
+            plateauCount = 0;
+          }
         }
       }
 
@@ -721,6 +753,14 @@
           boundaryNote.textContent = "";
         }
 
+        if (training) {
+          earlyStopText.textContent = `训练中：已连续 ${plateauCount}/${PLATEAU_PATIENCE} 步「改进过小」`;
+        } else if (stoppedByPlateau) {
+          earlyStopText.textContent = "上次已因改进饱和自动停止（可再点「开始自动训练」）";
+        } else {
+          earlyStopText.textContent = "—";
+        }
+
         drawGrid();
         drawPoints();
         drawLine(k, b);
@@ -751,6 +791,8 @@
 
       function startTraining() {
         if (training || !points.length) return;
+        plateauCount = 0;
+        stoppedByPlateau = false;
         training = true;
         trainToggle.textContent = "暂停训练";
         trainToggle.classList.add("training");
@@ -780,6 +822,8 @@
         trainSteps = 0;
         lastGradK = null;
         lastGradB = null;
+        plateauCount = 0;
+        stoppedByPlateau = false;
         render();
       });
 
@@ -790,6 +834,8 @@
         trainSteps = 0;
         lastGradK = null;
         lastGradB = null;
+        plateauCount = 0;
+        stoppedByPlateau = false;
         render();
       });
 
@@ -797,6 +843,8 @@
         stopTraining();
         kRange.value = "1";
         bRange.value = "0";
+        plateauCount = 0;
+        stoppedByPlateau = false;
         render();
       });
 
