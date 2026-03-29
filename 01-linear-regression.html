@@ -313,12 +313,62 @@
         <summary>原理：梯度下降如何更新 \(k\) 与 \(b\)</summary>
         <div class="theory" id="theoryBlock">
           <p>
-            把每个样本的预测误差记为 \(e_i = kx_i + b - y_i\)。对均方损失 \(L\) 求偏导（链式法则），得到批次梯度：
+            下面从零推导<strong>批量梯度</strong>（本页代码用的就是这一套）。若你对求导生疏，只需记住：\(k\) 和 \(b\) 是<strong>要优化的变量</strong>；每个样本的输入 \(x_i\) 与标签 \(y_i\) 在求导时当作<strong>常数</strong>。
+          </p>
+
+          <p><strong>1. 损失函数在算什么？</strong></p>
+          <p>
+            模型预测 \(\hat{y}_i = kx_i + b\)，第 \(i\) 个点的平方误差是 \((\hat{y}_i - y_i)^2\)。对所有 \(N\) 个点取平均，得到均方损失（与本页 MSE 一致）：
           </p>
           <div>
-            $$\frac{\partial L}{\partial k}=\frac{2}{N}\sum_{i=1}^{N} e_i x_i,\qquad
-            \frac{\partial L}{\partial b}=\frac{2}{N}\sum_{i=1}^{N} e_i$$
+            $$L(k,b)=\frac{1}{N}\sum_{i=1}^{N}\left(kx_i+b-y_i\right)^2.$$
           </div>
+
+          <p><strong>2. 引入误差记号，把 \(L\) 看成“平方和”</strong></p>
+          <p>
+            令 \(e_i = kx_i + b - y_i\)（预测值减真实值，可正可负）。于是每一项就是 \(e_i^2\)：
+          </p>
+          <div>
+            $$L=\frac{1}{N}\sum_{i=1}^{N} e_i^2,\qquad e_i=kx_i+b-y_i.$$
+          </div>
+          <p>
+            对 \(k\) 求偏导时，把 \(b\) 固定；对 \(b\) 求偏导时，把 \(k\) 固定。求和与常数因子可以提到导数外：
+            \(\displaystyle\frac{\partial L}{\partial k}=\frac{1}{N}\sum_{i=1}^{N}\frac{\partial}{\partial k}\bigl(e_i^2\bigr)\)，
+            \(\displaystyle\frac{\partial L}{\partial b}=\frac{1}{N}\sum_{i=1}^{N}\frac{\partial}{\partial b}\bigl(e_i^2\bigr)\)。
+          </p>
+
+          <p><strong>3. 链式法则：先平方、再误差</strong></p>
+          <p>
+            把 \(e_i^2\) 看成复合函数：外层 \(u^2\)，内层 \(u=e_i\)。链式法则 \(\dfrac{\mathrm{d}(u^2)}{\mathrm{d}k}=2u\cdot\dfrac{\partial e_i}{\partial k}\)（对 \(b\) 同理）。因此
+          </p>
+          <div>
+            $$\frac{\partial}{\partial k}\bigl(e_i^2\bigr)=2e_i\,\frac{\partial e_i}{\partial k},\qquad
+            \frac{\partial}{\partial b}\bigl(e_i^2\bigr)=2e_i\,\frac{\partial e_i}{\partial b}.$$
+          </div>
+
+          <p><strong>4. 计算 \(\partial e_i/\partial k\) 与 \(\partial e_i/\partial b\)</strong></p>
+          <p>
+            \(e_i = kx_i + b - y_i\) 对 \(k\) 求偏导：\(x_i\) 与 \(y_i\) 视为常数，\(b\) 也固定，故只有 \(kx_i\) 随 \(k\) 变，导数为 \(x_i\)。对 \(b\) 求偏导：只有 \(b\) 在变，导数为 \(1\)：
+          </p>
+          <div>
+            $$\frac{\partial e_i}{\partial k}=x_i,\qquad \frac{\partial e_i}{\partial b}=1.$$
+          </div>
+
+          <p><strong>5. 代回，得到批次梯度</strong></p>
+          <p>把第 3、4 步代入第 2 步的求和式：</p>
+          <div>
+            $$\frac{\partial L}{\partial k}
+            =\frac{1}{N}\sum_{i=1}^{N}2e_i x_i
+            =\frac{2}{N}\sum_{i=1}^{N}e_i x_i,\qquad
+            \frac{\partial L}{\partial b}
+            =\frac{1}{N}\sum_{i=1}^{N}2e_i\cdot 1
+            =\frac{2}{N}\sum_{i=1}^{N}e_i.$$
+          </div>
+          <p>
+            再把 \(e_i = kx_i + b - y_i\) 代回去，就与页面侧栏的 \(L\) 写法完全对应。代码里按上式对所有点求和再乘 \(\frac{2}{N}\)，就是在算这两个偏导数。
+          </p>
+
+          <p><strong>6. 用梯度更新参数（梯度下降）</strong></p>
           <p>梯度指向损失上升最快的方向；沿其反方向走一小步，就是<strong>梯度下降</strong>：</p>
           <div>
             $$k \leftarrow k-\eta\frac{\partial L}{\partial k},\qquad
