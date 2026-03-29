@@ -4,7 +4,15 @@
 
 ## 运行方式
 
-打开根目录 **`index.html`** 进入课程目录，再选择某一课；或直接打开对应文件。
+打开根目录 **`index.html`** 进入课程目录，再选择某一课；或直接打开对应 HTML 文件。
+
+静态资源（与 `01-*.html`、`02-*.html` 同目录相对路径即可）：
+
+- `assets/lesson-common.css` — 各课共用样式
+- `js/nn-lesson.js` — 共用工具（坐标变换、网格、损失曲线、线搜索、早停、KaTeX 初始化）
+- `js/lesson-01-linear.js` / `js/lesson-02-poly.js` — 各课逻辑
+
+若用 `file://` 打开，请保持上述路径相对 HTML 不变；需要本地服务时可在项目根执行：`python3 -m http.server 8080`。
 
 | 文件 | 内容 |
 |------|------|
