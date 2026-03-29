@@ -71,6 +71,9 @@
               $$z=w_0+w_1 x+w_2 y,\quad \sigma(z)=\frac{1}{1+e^{-z}},\quad
               L=\frac{1}{N}\sum_{i=1}^{N}\Bigl[-y_i\log \hat p_i-(1-y_i)\log(1-\hat p_i)\Bigr],\ \hat p_i=\sigma(z_i)$$
             </div>
+            <p style="margin: 10px 0 0; font-size: 12px; color: #94a3b8">
+              BCE 的含义、计算步骤与直觉，见下方「原理」折叠中的<strong>二元交叉熵（BCE）详解</strong>。
+            </p>
           </div>
         </section>
 
@@ -80,22 +83,74 @@
       </div>
 
       <details class="theory-details">
-        <summary>原理：从回归到分类——换损失，不换「对 \(w\) 仍线性」</summary>
+        <summary>原理：BCE（二元交叉熵）详解、直觉与梯度；从回归到分类</summary>
         <div class="theory">
           <p>
-            记 \(\phi=(1,x,y)^\top\)，\(z=\mathbf w^\top\phi\)，\(\hat p=\sigma(z)\)。标签 \(y\in\{0,1\}\)。交叉熵对每个样本鼓励 \(\hat p\) 靠近
-            \(y\)；对 \(\mathbf w\) 求梯度（链式法则经过 \(\sigma\)）可得批量形式
+            记 \(\phi=(1,x,y)^\top\)，\(z=\mathbf w^\top\phi\)，\(\hat p=\sigma(z)\)。标签 \(y\in\{0,1\}\)。下面先专门讲<strong>损失 BCE</strong>，再写对 \(\mathbf w\) 的梯度。
+          </p>
+
+          <p><strong>二元交叉熵（BCE）是什么？</strong></p>
+          <p>
+            <strong>BCE</strong>（Binary Cross-Entropy）中文常称<strong>二元交叉熵</strong>。模型对每个样本输出「属于正类（\(y=1\)）」的概率
+            \(\hat p\in(0,1)\)；真实标签只能是 \(0\) 或 \(1\)。BCE 用来衡量：<strong>你给出的概率 \(\hat p\)，与真实标签所代表的「理想情况」差多远</strong>——差越远，损失越大。
+          </p>
+
+          <p><strong>怎么算？（先一个样本，再整批平均）</strong></p>
+          <p>第 \(i\) 个样本的损失（与侧栏、代码一致）：</p>
+          <div>
+            $$\ell_i=-\Bigl(y_i\log \hat p_i+(1-y_i)\log(1-\hat p_i)\Bigr),\qquad \hat p_i=\sigma(z_i).$$
+          </div>
+          <p>按标签拆开看，更清楚「在罚什么」：</p>
+          <ul>
+            <li>
+              若 <strong>\(y_i=1\)</strong>（正例），则 \(\ell_i=-\log \hat p_i\)：\(\hat p_i\) 越接近 \(1\)，\(-\log\hat p_i\) 越接近
+              \(0\)（好）；若 \(\hat p_i\) 接近 \(0\)（模型很确信是负例），则 \(-\log\hat p_i\) 非常大（重罚）。
+            </li>
+            <li>
+              若 <strong>\(y_i=0\)</strong>（负例），则 \(\ell_i=-\log(1-\hat p_i)\)：\(\hat p_i\) 越接近 \(0\) 越好；若 \(\hat p_i\) 接近
+              \(1\)，惩罚同样很大。
+            </li>
+          </ul>
+          <p>
+            整批数据上取<strong>平均</strong>（本页显示的「当前 BCE」即此量）：
+          </p>
+          <div>
+            $$L=\frac{1}{N}\sum_{i=1}^{N}\ell_i.$$
+          </div>
+          <p>
+            实现时通常把 \(\hat p_i\) 限制在 \((10^{-12},\,1-10^{-12})\) 再取对数，避免 \(\log 0\) 导致数值无穷大。
+          </p>
+
+          <p><strong>如何直觉理解？</strong></p>
+          <ul>
+            <li>
+              <strong>把标签想成「理想概率」</strong>：正例的理想是「百分之百为正」(\(p^\ast=1\))，负例是「百分之零为正」(\(p^\ast=0\))。BCE 就是在度量你的 \(\hat p\) 离这个两点分布有多偏。
+            </li>
+            <li>
+              <strong>错得越自信，罚得越重</strong>：\(-\log\) 在接近 \(0\) 时上升很陡，所以「真要是正类你却给 \(\hat p\approx 0\)」会比「给 \(\hat p\approx 0.4\)」惨得多——这正好推动模型不要对错误答案过于自信。
+            </li>
+            <li>
+              <strong>与最大似然的关系</strong>：若把每个样本看成伯努利试验（成功概率为 \(\hat p_i\)），则最小化上述平均 BCE，等价于<strong>最大化在这组参数下观测到这些 \(0/1\) 标签的联合似然</strong>。所以从概率建模角度，BCE 是非常自然的选择。
+            </li>
+            <li>
+              <strong>和回归里的 MSE 对比</strong>：若强行用 \((\hat p_i-y_i)^2\)，在 \(\hat p\) 接近 \(0\) 或 \(1\) 时梯度可能过小，分类不好训；BCE 在「预测很错」的区域仍常有足够梯度，更适合「输出概率 + 0/1 标签」这一设定。
+            </li>
+          </ul>
+
+          <p><strong>对 \(\mathbf w\) 的梯度（链式法则）</strong></p>
+          <p>
+            在 BCE + sigmoid 的组合下，对每个样本有简洁形式；批量平均后为（与本页训练代码一致）：
           </p>
           <div>
             $$\nabla_{\mathbf w} L=\frac{1}{N}\sum_{i=1}^{N}(\hat p_i-y_i)\,\phi_i.$$
           </div>
           <p>
-            与线性回归的 \(\frac{2}{N}\sum e_i\phi_i\) 结构类似，只是把「回归残差 \(e_i\)」换成了「概率误差 \(\hat p_i-y_i\)」，且前面常数因子不同（可吸收进学习率）。决策边界由
-            \(\mathbf w^\top\phi=0\) 给出，在二维即一条直线（若数据线性不可分，直线下最优仍会有错分）。
+            与线性回归的 \(\frac{2}{N}\sum e_i\phi_i\) 结构类似，只是把「回归残差 \(e_i\)」换成了「概率误差 \(\hat p_i-y_i\)」，前面的常数因子不同（可吸收进学习率）。决策边界由
+            \(\mathbf w^\top\phi=0\)（即 \(\hat p=\tfrac12\)）给出，在二维即一条直线；若数据线性不可分，直线能到达的最低 BCE 仍可能对应一定错分率，属正常现象。
           </p>
           <ul>
             <li>这是<strong>单层</strong>、无隐层的分类器；深度网络相当于把 \(\phi\) 换成可学习的特征。</li>
-            <li>多分类常用 softmax + 多类交叉熵，思路平行。</li>
+            <li>多分类时常用 softmax + 多类交叉熵，思路与 BCE 平行。</li>
           </ul>
         </div>
       </details>
