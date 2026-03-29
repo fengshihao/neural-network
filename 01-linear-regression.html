@@ -303,7 +303,7 @@
           <canvas id="lossPlot" width="292" height="110" aria-label="损失随训练步变化"></canvas>
 
           <div class="hint">
-            自动训练时会同步更新滑杆；你手动拖动 \(k\) 或 \(b\) 会暂停训练。重新生成点会停止训练并清空曲线。
+            自动训练时会同步更新滑杆；MSE 小于 0.5 时自动停止。你手动拖动 \(k\) 或 \(b\) 会暂停训练。重新生成点会停止训练并清空曲线。
           </div>
 
           <div class="formula">
@@ -441,6 +441,8 @@
       const points = [];
       const lossHistory = [];
       const MAX_LOSS_POINTS = 400;
+      /** 自动训练时 MSE 低于该阈值则停止（噪声数据下通常难以到 0） */
+      const MSE_AUTO_STOP = 0.5;
 
       let training = false;
       let rafId = 0;
@@ -619,6 +621,9 @@
         const L = mse(Number(kRange.value), Number(bRange.value));
         lossHistory.push(L);
         if (lossHistory.length > MAX_LOSS_POINTS) lossHistory.shift();
+        if (training && L < MSE_AUTO_STOP) {
+          training = false;
+        }
       }
 
       function drawLossPlot() {
@@ -730,9 +735,18 @@
       function tick() {
         if (!training) return;
         const n = Number(speedRange.value);
-        for (let i = 0; i < n; i++) gradientStep();
+        for (let i = 0; i < n; i++) {
+          gradientStep();
+          if (!training) break;
+        }
         render();
-        rafId = requestAnimationFrame(tick);
+        if (training) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          trainToggle.textContent = "开始自动训练";
+          trainToggle.classList.remove("training");
+          rafId = 0;
+        }
       }
 
       function startTraining() {
