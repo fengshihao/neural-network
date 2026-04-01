@@ -1,6 +1,5 @@
 (function () {
   const {
-    clamp,
     randomIn,
     plateauAfterStep,
     drawCartesianGrid,
@@ -18,6 +17,8 @@
 
   const degRange = document.getElementById("degRange");
   const degValue = document.getElementById("degValue");
+  const dataDegRange = document.getElementById("dataDegRange");
+  const dataDegValue = document.getElementById("dataDegValue");
   const lrRange = document.getElementById("lrRange");
   const speedRange = document.getElementById("speedRange");
   const lrValue = document.getElementById("lrValue");
@@ -39,9 +40,7 @@
   const lossHistory = [];
   const MAX_LOSS_POINTS = 400;
 
-  let trueC0 = 0;
-  let trueC1 = 0;
-  let trueC2 = 0;
+  let trueCoeffs = [0, 0, 0];
   let weights = [0, 0, 0];
   let training = false;
   let rafId = 0;
@@ -56,6 +55,10 @@
     return Number(degRange.value);
   }
 
+  function getDataDegree() {
+    return Number(dataDegRange.value);
+  }
+
   function polyVal(x, w) {
     if (!w.length) return 0;
     let acc = w[w.length - 1];
@@ -66,18 +69,38 @@
   }
 
   function trueY(x) {
-    return trueC0 + trueC1 * x + trueC2 * x * x;
+    return polyVal(x, trueCoeffs);
   }
 
   function generatePoints(n = 42) {
     points.length = 0;
-    trueC2 = randomIn(-0.1, 0.1);
-    trueC1 = randomIn(-1.1, 1.1);
-    trueC0 = randomIn(-2.5, 2.5);
+    const dataD = getDataDegree();
+    trueCoeffs = new Array(dataD + 1).fill(0);
+    trueCoeffs[0] = randomIn(-2.5, 2.5);
+    if (dataD >= 1) trueCoeffs[1] = randomIn(-1.1, 1.1);
+    for (let j = 2; j <= dataD; j++) {
+      trueCoeffs[j] = randomIn(-0.22, 0.22);
+    }
+
+    const xLo = world.minX + 1.2;
+    const xHi = world.maxX - 1.2;
+    // 在采样 x 区间内估算 |y| 上界，整体缩放系数，使「真实曲线 + 噪声」基本落在坐标系内，
+    // 避免再用 clamp 截断 y（截断会让点不再来自任何单一多项式，MSE 会出现人为下界）。
+    let maxAbs = 0;
+    for (let s = 0; s <= 96; s++) {
+      const x = xLo + (s / 96) * (xHi - xLo);
+      maxAbs = Math.max(maxAbs, Math.abs(trueY(x)));
+    }
+    const noiseHalf = 0.85;
+    const yLim = Math.min(world.maxY - noiseHalf, Math.abs(world.minY) - noiseHalf);
+    if (maxAbs > 1e-9 && maxAbs > yLim * 0.7) {
+      const scale = (yLim * 0.7) / maxAbs;
+      for (let j = 0; j < trueCoeffs.length; j++) trueCoeffs[j] *= scale;
+    }
+
     for (let i = 0; i < n; i++) {
-      const x = randomIn(world.minX + 1.2, world.maxX - 1.2);
-      let y = trueY(x) + randomIn(-0.85, 0.85);
-      y = clamp(y, world.minY + 0.6, world.maxY - 0.6);
+      const x = randomIn(xLo, xHi);
+      const y = trueY(x) + randomIn(-noiseHalf, noiseHalf);
       points.push({ x, y });
     }
   }
@@ -181,10 +204,13 @@
   function gradientStep() {
     const wasAutoTraining = training;
     const L0 = mseVec(weights);
-    const lr = Number(lrRange.value);
+    const baseLr = Number(lrRange.value);
     const g = gradMSE(weights);
     lastGrad = g;
-    const { w: bestW, L } = lineSearchVectorStep(weights, g, lr, 12, mseVec);
+    const gNorm = vecNorm(g);
+    // 高次特征下梯度量级可能很大，按范数缩放基础学习率可降低“刚开始就平台停”的概率。
+    const lr = baseLr / Math.max(1, gNorm);
+    const { w: bestW, L } = lineSearchVectorStep(weights, g, lr, 16, mseVec);
     weights = bestW;
     trainSteps += 1;
     lossHistory.push(L);
@@ -200,10 +226,11 @@
 
   function updateFitHint() {
     const D = getDegree();
-    if (D < 2) {
+    const dataD = getDataDegree();
+    if (D < dataD) {
       fitHint.hidden = false;
       fitHint.textContent =
-        "提示：真实数据为二次曲线；次数 D=1 时模型只能是直线，容易欠拟合（MSE 常偏高）。试把 D 调到 2 或以上。";
+        `提示：真实数据为 ${dataD} 次曲线；当前模型次数 D=${D} 往往不够，容易欠拟合（MSE 常偏高）。`;
     } else {
       fitHint.hidden = true;
       fitHint.textContent = "";
@@ -212,7 +239,9 @@
 
   function render() {
     const D = getDegree();
+    const dataD = getDataDegree();
     degValue.textContent = String(D);
+    dataDegValue.textContent = String(dataD);
     lrValue.textContent = Number(lrRange.value).toFixed(3);
     speedValue.textContent = speedRange.value;
     mseValue.textContent = mseVec(weights).toFixed(4);
@@ -277,6 +306,8 @@
     stoppedByPlateau = false;
     render();
   });
+
+  dataDegRange.addEventListener("input", render);
 
   lrRange.addEventListener("input", render);
   speedRange.addEventListener("input", render);
