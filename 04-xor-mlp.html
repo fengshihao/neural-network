@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>第四课 · XOR 与最小 MLP</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+    <link rel="stylesheet" href="assets/lesson-common.css" />
+  </head>
+  <body>
+    <div class="container">
+      <nav class="lesson-nav">
+        <a href="index.html">目录</a>
+        · <a href="01-linear-regression.html">第一课 · 直线回归</a>
+        · <a href="02-polynomial-regression.html">第二课 · 多项式</a>
+        · <a href="03-logistic-2d.html">第三课 · 分类</a>
+        · <strong>第四课 · XOR 与 MLP</strong>
+      </nav>
+
+      <h1>第四课：XOR 与最小多层感知机（MLP）</h1>
+      <div class="desc">
+        平面四个角附近各一团高斯样本，标签按 XOR 规则：「同号为一类、异号为另一类」——这种布局<strong>线性不可分</strong>，第三课那样的单层逻辑回归无法画出一条直线分开两类；这里使用<strong>最小
+        MLP</strong>：输入 \((x,y)\)，两个 \(\tanh\) 隐单元，输出 \(\sigma\) + 平均 BCE。背景浅色区域为模型预测的 \(P(y{=}1)\) 高 / 低区（约 \(0.5\) 为分界）。
+      </div>
+
+      <div class="layout">
+        <section class="card controls">
+          <div class="row">
+            <div class="label-line">
+              <label for="lrRange">学习率 \(\eta\)</label>
+              <span id="lrValue">0.35</span>
+            </div>
+            <input id="lrRange" type="range" min="0.05" max="1.5" step="0.05" value="0.35" />
+          </div>
+
+          <div class="row">
+            <div class="label-line">
+              <label for="speedRange">每帧更新步数</label>
+              <span id="speedValue">6</span>
+            </div>
+            <input id="speedRange" type="range" min="1" max="25" step="1" value="6" />
+          </div>
+
+          <div class="btn-row">
+            <button type="button" id="trainToggle" class="btn-train">开始自动训练</button>
+            <button type="button" id="stepBtn">单步梯度下降</button>
+          </div>
+          <button type="button" id="clearLossBtn">清空损失曲线</button>
+          <button type="button" id="regenBtn">重新生成 XOR 数据</button>
+          <button type="button" id="resetWBtn">随机重置权重</button>
+
+          <div class="metric">
+            当前 BCE: <strong id="lossValue">0.0000</strong> · 分类准确率: <strong id="accValue">—</strong>
+          </div>
+          <div class="metric-sub">
+            训练步数: <span id="stepCount">0</span> · \(\|\nabla L\|\): <span id="gradNorm">—</span>
+          </div>
+          <div class="metric-sub" id="weightLine"></div>
+          <div class="metric-sub" id="earlyStopLine">早停：<span id="earlyStopText">—</span></div>
+
+          <canvas id="lossPlot" width="292" height="110" aria-label="BCE 曲线"></canvas>
+
+          <div class="hint">
+            若准确率长期在 50%～70% 附近，可先点「随机重置权重」多试几次，或略调高 \(\eta\)。隐层 \(\tanh\) 提供非线性，使 \(\hat p(x,y)\) 能形成非直线分界。
+          </div>
+
+          <div class="formula">
+            <div class="title">网络结构（与代码一致）</div>
+            <div>
+              $$h_k=\tanh\bigl(w_{k1}x+w_{k2}y+b_k\bigr),\ k=1,2,\qquad
+              \hat p=\sigma\bigl(v_1 h_1+v_2 h_2+c\bigr)$$
+            </div>
+            <p style="margin: 10px 0 0; font-size: 12px; color: #94a3b8">
+              共 9 个可训练参数；批量平均 BCE，线搜索步长 + 与前几课相同的早停计数。完整后续课题列表见
+              <a href="docs/course-roadmap.md" style="color: #67e8f9">docs/course-roadmap.md</a>。
+            </p>
+          </div>
+        </section>
+
+        <section class="plot-stack plot-stack--net">
+          <canvas id="plot" width="620" height="520"></canvas>
+          <div class="net-viz-block">
+            <div class="label-line net-viz-head">
+              <span>结构示意图（与左侧公式同一套参数）</span>
+              <span class="net-viz-hint">|w| → 线宽 · 青/橙 = 正/负</span>
+            </div>
+            <canvas id="netViz" width="620" height="240" aria-label="最小 MLP 结构：输入、隐层、输出"></canvas>
+            <div class="metric-sub net-viz-foot">
+              上一步梯度更新越大，对应连线越亮（反映本步 \(\Delta w\) 的模长）。
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <details class="theory-details">
+        <summary>原理：为何 XOR 要隐层；反向传播一瞥</summary>
+        <div class="theory">
+          <p>
+            第三课的决策边界是 \(\mathbf w^\top(1,x,y)=0\)，只能是直线。XOR 在四个角上「正对角一类、反对角一类」，任意直线都会把至少一类分错，故<strong>需要非线性特征</strong>或<strong>隐层</strong>。
+          </p>
+          <p>
+            本课两个隐单元各自对 \((x,y)\) 做一次仿射再 \(\tanh\)，把平面点到「弯曲」坐标 \((h_1,h_2)\)；输出层在 \((h_1,h_2)\) 上仍是逻辑回归。对 \(\hat p\) 仍用 BCE，故输出端梯度与第三课相同：
+            \(\partial L/\partial z=\hat p-y\)（\(z\) 为 \(\sigma\) 前一线性项）。
+          </p>
+          <p>
+            对隐层：链式法则把误差乘上 \(v_k\) 与 \(\tanh'(u_k)=1-h_k^2\)，再回传到 \((w_{k1},w_{k2},b_k)\)。本页把梯度写进代码里的
+            <code>gradBCE</code>，可与下列对照推导。
+          </p>
+        </div>
+      </details>
+    </div>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+    <script defer src="js/nn-lesson.js"></script>
+    <script defer src="js/lesson-04-xor-mlp.js"></script>
+  </body>
+</html>

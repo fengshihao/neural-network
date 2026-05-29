@@ -19,7 +19,10 @@
 | `01-linear-regression.html` | 第一课：线性回归 \(y=kx+b\)，MSE，梯度下降与早停 |
 | `02-polynomial-regression.html` | 第二课：多项式回归 / 特征扩展，拟合隐藏二次曲线 |
 | `03-logistic-2d.html` | 第三课：二维二分类，sigmoid + 交叉熵，直线决策边界 |
+| `04-xor-mlp.html` | 第四课：XOR 式四类高斯团、最小 MLP（2→2→1）、非线性决策区域 |
+| `docs/course-roadmap.md` | 后续课题路线图（与已实现课程列表） |
 | `js/lesson-03-classify.js` | 第三课逻辑 |
+| `js/lesson-04-xor-mlp.js` | 第四课逻辑 |
 
 ## 第一课要点
 
@@ -34,3 +37,8 @@
 
 - 两类高斯团随机中心；逻辑回归 \(P(y{=}1)=\sigma(w_0+w_1x+w_2y)\)，平均 BCE 损失
 - 画布上显示决策边界（\(P=0.5\)）与分类准确率；梯度形式 \((\hat p-y)\phi\)
+
+## 第四课要点
+
+- 四个角上的 XOR 标签高斯团；最小 MLP：\(h_k=\tanh(w_{k1}x+w_{k2}y+b_k)\)，\(\hat p=\sigma(v_1h_1+v_2h_2+c)\)
+- 平均 BCE、线搜索步长、早停与第三课一致；画布上浅色底图为 \(P(y{=}1)\) 高低区（非直线可分界面）

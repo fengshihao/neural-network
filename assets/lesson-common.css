@@ -168,6 +168,46 @@ button.btn-train.training:hover {
   border-radius: 8px;
 }
 
+#netViz {
+  display: block;
+  width: 100%;
+  height: 240px;
+  margin-top: 8px;
+  background: #0b1220;
+  border: 1px solid #273449;
+  border-radius: 8px;
+}
+
+/* 第四课等：主图与网络结构图纵向排列 */
+.plot-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.plot-stack--net .net-viz-block {
+  padding: 10px 14px 12px;
+  border-radius: 12px;
+  border: 1px solid #1f2937;
+  background: color-mix(in oklab, var(--panel) 72%, black);
+}
+
+.plot-stack--net .net-viz-head {
+  margin-bottom: 2px;
+}
+
+.plot-stack--net .net-viz-hint {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.plot-stack--net .net-viz-foot {
+  margin-top: 8px;
+  margin-bottom: 0;
+}
+
 .hint {
   color: var(--muted);
   font-size: 13px;
