@@ -106,6 +106,78 @@
       }
     },
 
+    /**
+     * 双曲线损失图（如训练 MSE vs 验证 MSE），共用纵轴范围。
+     */
+    drawDualLossHistory(
+      lossCtx,
+      lossCanvas,
+      histA,
+      histB,
+      emptyHint,
+      labelA = "A",
+      labelB = "B",
+      colorA = "#a78bfa",
+      colorB = "#22d3ee"
+    ) {
+      const dpr = Math.min(global.devicePixelRatio || 1, 2);
+      const w = lossCanvas.width;
+      const h = lossCanvas.height;
+      lossCtx.setTransform(1, 0, 0, 1, 0, 0);
+      lossCtx.clearRect(0, 0, w, h);
+      lossCtx.fillStyle = "#0b1220";
+      lossCtx.fillRect(0, 0, w, h);
+      lossCtx.strokeStyle = "#273449";
+      lossCtx.strokeRect(0.5, 0.5, w - 1, h - 1);
+      const len = Math.max(histA.length, histB.length);
+      if (len < 2) {
+        lossCtx.fillStyle = "#64748b";
+        lossCtx.font = `${12 * dpr}px system-ui, sans-serif`;
+        lossCtx.fillText(emptyHint || "训练后显示损失曲线", 10 * dpr, h / 2);
+        return;
+      }
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const arr of [histA, histB]) {
+        for (const v of arr) {
+          lo = Math.min(lo, v);
+          hi = Math.max(hi, v);
+        }
+      }
+      if (hi === lo) hi = lo + 1e-6;
+      const pad = 6;
+      const x0 = pad;
+      const y0 = pad;
+      const x1 = w - pad;
+      const y1 = h - pad;
+
+      function strokeSeries(hist, color) {
+        if (hist.length < 2) return;
+        lossCtx.strokeStyle = color;
+        lossCtx.lineWidth = 1.5;
+        lossCtx.beginPath();
+        for (let i = 0; i < hist.length; i++) {
+          const t = hist.length === 1 ? 0 : i / (hist.length - 1);
+          const px = x0 + t * (x1 - x0);
+          const py = y1 - ((hist[i] - lo) / (hi - lo)) * (y1 - y0);
+          if (i === 0) lossCtx.moveTo(px, py);
+          else lossCtx.lineTo(px, py);
+        }
+        lossCtx.stroke();
+      }
+
+      strokeSeries(histA, colorA);
+      strokeSeries(histB, colorB);
+
+      const lastA = histA.length ? histA[histA.length - 1] : NaN;
+      const lastB = histB.length ? histB[histB.length - 1] : NaN;
+      lossCtx.font = `${11 * dpr}px system-ui, sans-serif`;
+      lossCtx.fillStyle = colorA;
+      lossCtx.fillText(`${labelA}: ${lastA.toFixed(4)}`, 8 * dpr, 14 * dpr);
+      lossCtx.fillStyle = colorB;
+      lossCtx.fillText(`${labelB}: ${lastB.toFixed(4)}`, 8 * dpr, 28 * dpr);
+    },
+
     drawLossHistory(lossCtx, lossCanvas, lossHistory, emptyHint, valueLabel = "MSE") {
       const dpr = Math.min(global.devicePixelRatio || 1, 2);
       const w = lossCanvas.width;

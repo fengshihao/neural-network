@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>第五课 · L2 正则与泛化</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+    <link rel="stylesheet" href="assets/lesson-common.css" />
+  </head>
+  <body>
+    <div class="container">
+      <nav class="lesson-nav">
+        <a href="index.html">目录</a>
+        · <a href="01-linear-regression.html">第一课 · 直线回归</a>
+        · <a href="02-polynomial-regression.html">第二课 · 多项式</a>
+        · <a href="03-logistic-2d.html">第三课 · 分类</a>
+        · <a href="04-xor-mlp.html">第四课 · XOR 与 MLP</a>
+        · <strong>第五课 · L2 正则</strong>
+      </nav>
+
+      <h1>第五课：L2 正则（岭回归）与泛化</h1>
+      <div class="desc">
+        在第二课的多项式回归上，把样本分为<strong>训练集</strong>（橙）与<strong>验证集</strong>（蓝）。模型次数 \(D\) 可远大于真实数据次数，\(\lambda=0\) 时容易在训练集上过拟合；增大
+        \(\lambda\) 对权重施加<strong>岭惩罚</strong>，拟合曲线变平滑，观察验证 MSE 如何变化。
+      </div>
+
+      <div class="layout">
+        <section class="card controls">
+          <div class="row">
+            <div class="label-line">
+              <label for="degRange">多项式次数 \(D\)</label>
+              <span id="degValue">6</span>
+            </div>
+            <input id="degRange" type="range" min="1" max="8" step="1" value="6" />
+          </div>
+
+          <div class="row">
+            <div class="label-line">
+              <label for="dataDegRange">数据真实次数</label>
+              <span id="dataDegValue">2</span>
+            </div>
+            <input id="dataDegRange" type="range" min="1" max="4" step="1" value="2" />
+          </div>
+
+          <div class="row">
+            <div class="label-line">
+              <label for="lambdaRange">L2 强度 \(\lambda\)</label>
+              <span id="lambdaValue">0.000</span>
+            </div>
+            <input id="lambdaRange" type="range" min="0" max="0.12" step="0.001" value="0" />
+          </div>
+
+          <div class="row">
+            <div class="label-line">
+              <label for="trainRatioRange">训练集比例</label>
+              <span id="trainRatioValue">70%</span>
+            </div>
+            <input id="trainRatioRange" type="range" min="0.5" max="0.85" step="0.05" value="0.7" />
+          </div>
+
+          <div class="row">
+            <div class="label-line">
+              <label for="lrRange">学习率 \(\eta\)</label>
+              <span id="lrValue">0.08</span>
+            </div>
+            <input id="lrRange" type="range" min="0.005" max="0.35" step="0.005" value="0.08" />
+          </div>
+
+          <div class="row">
+            <div class="label-line">
+              <label for="speedRange">每帧更新步数</label>
+              <span id="speedValue">6</span>
+            </div>
+            <input id="speedRange" type="range" min="1" max="30" step="1" value="6" />
+          </div>
+
+          <div class="btn-row">
+            <button type="button" id="trainToggle" class="btn-train">开始自动训练</button>
+            <button type="button" id="stepBtn">单步梯度下降</button>
+          </div>
+          <button type="button" id="clearLossBtn">清空损失曲线</button>
+          <button type="button" id="regenBtn">重新生成随机点</button>
+          <button type="button" id="resetWBtn">权重清零（\(w\) 全 0）</button>
+
+          <div class="metric">训练 MSE: <strong id="trainMseValue">0.0000</strong></div>
+          <div class="metric">验证 MSE: <strong id="valMseValue">0.0000</strong></div>
+          <div class="metric-sub">
+            总损失 \(L_{\mathrm{train}}\): <span id="totalLossValue">0.0000</span> · L2 项:
+            <span id="l2Value">0.0000</span>
+          </div>
+          <div class="metric-sub">
+            训练步数: <span id="stepCount">0</span> · \(\|\nabla L\|\): <span id="gradNorm">—</span> ·
+            \(\|w_{1:D}\|\): <span id="weightNorm">0.00</span>
+          </div>
+          <div class="metric-sub" id="weightLine"></div>
+          <div class="metric-sub" id="earlyStopLine">早停：<span id="earlyStopText">—</span></div>
+          <div class="metric-sub warn" id="fitHint" hidden></div>
+
+          <canvas id="lossPlot" width="292" height="110" aria-label="训练与验证 MSE 曲线"></canvas>
+
+          <div class="hint">
+            紫线为<strong>训练 MSE</strong>，青线为<strong>验证 MSE</strong>（均不含 L2 项）。梯度下降最小化的是训练 MSE + \(\lambda\sum_{j=1}^{D}w_j^2\)（\(w_0\) 不正则）。建议：固定
+            \(D=6\)、\(\lambda=0\) 先训练至饱和，再逐步增大 \(\lambda\)，看验证 MSE 是否先降后升。灰色虚线为真实曲线。
+          </div>
+
+          <div class="formula">
+            <div class="title">岭回归目标（与代码一致）</div>
+            <div>
+              $$\hat{y}(x)=\sum_{j=0}^{D} w_j x^j,\qquad
+              L_{\mathrm{train}}=\underbrace{\frac{1}{N_{\mathrm{tr}}}\sum_{i\in\mathrm{tr}}\bigl(\hat{y}(x_i)-y_i\bigr)^2}_{\text{训练 MSE}}
+              +\lambda\sum_{j=1}^{D} w_j^2$$
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <canvas id="plot" width="620" height="520"></canvas>
+        </section>
+      </div>
+
+      <details class="theory-details">
+        <summary>原理：过拟合、验证集与 L2 梯度</summary>
+        <div class="theory">
+          <p>
+            当 \(D\) 远大于生成数据的真实次数时，模型容量过大，可在训练点上把噪声也拟合进去——训练 MSE 很低，但<strong>验证 MSE</strong>（未参与梯度的点）往往偏高，即<strong>过拟合</strong>。
+          </p>
+          <p>
+            岭回归在损失中加入 \(\lambda\sum_j w_j^2\)，惩罚过大的权重，使拟合曲线更平滑。本课与常见做法一致：<strong>不惩罚截距 \(w_0\)</strong>，只对 \(w_1,\ldots,w_D\) 正则。
+          </p>
+          <p>记训练集上 \(e_i=\hat{y}(x_i)-y_i\)，则</p>
+          <div>
+            $$\frac{\partial L_{\mathrm{train}}}{\partial w_0}=\frac{2}{N_{\mathrm{tr}}}\sum_{i\in\mathrm{tr}} e_i\,,\qquad
+            \frac{\partial L_{\mathrm{train}}}{\partial w_j}=\frac{2}{N_{\mathrm{tr}}}\sum_{i\in\mathrm{tr}} e_i\, x_i^{\,j}+2\lambda w_j\quad (j\ge 1).$$
+          </div>
+          <p>
+            增大 \(\lambda\) 相当于限制 \(\|w_{1:D}\|\)，高次项不易暴涨，决策形状更「克制」。若 \(\lambda\) 过大则欠拟合，训练与验证 MSE 都会升高。线搜索与早停仍针对 \(L_{\mathrm{train}}\)（含 L2 项）。
+          </p>
+        </div>
+      </details>
+    </div>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+    <script defer src="js/nn-lesson.js"></script>
+    <script defer src="js/lesson-05-l2.js"></script>
+  </body>
+</html>
