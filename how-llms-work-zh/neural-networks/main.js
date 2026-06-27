@@ -72,10 +72,10 @@ function scaleCanvas(canvas, nativeW, nativeH) {
   const el = document.getElementById('tw-response');
   if (!el) return;
   const messages = [
-    "A neural network is a function with millions of adjustable knobs (weights). Training turns the knobs until the function's outputs match the examples it's shown.",
-    "Every word GPT generates is computed by the same forward pass you'll build here — just with 405 billion weights instead of 19.",
-    "Backpropagation isn't magic: it's the chain rule applied recursively. Every weight gets told exactly how much it contributed to the error.",
-    "Gradient descent is just: move each weight a tiny step in the direction that reduces the loss. Repeat a billion times. That's training."
+    "神经网络是一个拥有数百万可调旋钮（权重）的函数。训练就是转动这些旋钮，直到函数的输出与所给示例匹配。",
+    "GPT 生成的每个词都由你将在这里构建的同一前向传播计算——只是有 4050 亿个权重，而非 19 个。",
+    "反向传播并非魔法：它是递归应用的链式法则。每个权重都会被告知它对误差贡献了多少。",
+    "梯度下降就是：让每个权重沿降低损失的方向迈一小步。重复十亿次。这就是训练。"
   ];
   let mi = 0, ci = 0, deleting = false;
 
@@ -168,7 +168,7 @@ function scaleCanvas(canvas, nativeW, nativeH) {
   if (!svg) return;
 
   const layers = [[60, [40,80,120,160]], [170, [60,100,140]], [280, [100]]];
-  const labels = ['Input\n(4)', 'Hidden\n(3)', 'Output\n(1)'];
+  const labels = ['输入\n(4)', '隐藏层\n(3)', '输出\n(1)'];
   const colors = ['#946800', '#635BFF', '#00875A'];
   let html = '';
 
@@ -284,7 +284,7 @@ function scaleCanvas(canvas, nativeW, nativeH) {
   if (!svg || !runBtn) return;
 
   // Hardcoded tiny network: 2 inputs → 3 hidden → 1 output
-  // weights chosen to give interesting values
+  // 权重 chosen to give interesting values
   const W1 = [[0.3,-0.5],[0.8,0.2],[-0.4,0.6]];
   const B1 = [0.1, -0.2, 0.3];
   const W2 = [[0.7,-0.3,0.5]];
@@ -343,7 +343,7 @@ function scaleCanvas(canvas, nativeW, nativeH) {
       }
     });
     // Labels
-    [[40,195,'Input\nx=[1.0, 0.5]'],[160,195,'Hidden\n(tanh)'],[290,195,'Output']].forEach(([x,y,lbl]) => {
+    [[40,195,'输入\nx=[1.0, 0.5]'],[160,195,'隐藏层\n(tanh)'],[290,195,'Output']].forEach(([x,y,lbl]) => {
       lbl.split('\n').forEach((line, i) => {
         html += `<text x="${x}" y="${y + i*13}" text-anchor="middle" font-family="Inter" font-size="9" fill="#697386">${line}</text>`;
       });
@@ -423,9 +423,9 @@ function scaleCanvas(canvas, nativeW, nativeH) {
 
     // Labels
     ctx.fillStyle = '#697386'; ctx.font = '10px JetBrains Mono'; ctx.textAlign = 'left';
-    ctx.fillText('Loss ↑', 6, 16);
+    ctx.fillText('损失 ↑', 6, 16);
     ctx.textAlign = 'center';
-    ctx.fillText('weight →', W/2, H - 2);
+    ctx.fillText('权重 →', W/2, H - 2);
     ctx.fillStyle = '#00875A';
     ctx.fillText('min', wToX(0), lossToY(0.3) - 10);
 
@@ -510,7 +510,7 @@ function scaleCanvas(canvas, nativeW, nativeH) {
 
     // Slope label
     ctx.fillStyle = '#DF1B41'; ctx.font = 'bold 11px JetBrains Mono'; ctx.textAlign = 'center';
-    ctx.fillText(`slope = ${slope.toFixed(2)}`, px, py - 14);
+    ctx.fillText(`斜率 = ${slope.toFixed(2)}`, px, py - 14);
 
     // Axis labels
     ctx.fillStyle = '#697386'; ctx.font = '10px Inter'; ctx.textAlign = 'center';
@@ -663,7 +663,7 @@ function scaleCanvas(canvas, nativeW, nativeH) {
     phase='idle'; backStep=-1; litEdges.clear(); vals={}; grads={};
     clearTimeout(backTimer);
     fwdBtn.disabled=false; backBtn.disabled=true;
-    if (statusEl) statusEl.textContent='Edit a and b, then click Forward Pass';
+    if (statusEl) statusEl.textContent='编辑 a 和 b，然后点击「前向传播」';
     render();
   }
 
@@ -672,7 +672,7 @@ function scaleCanvas(canvas, nativeW, nativeH) {
     vals=result.vals; grads=result.grads;
     phase='forward'; backStep=-1; litEdges.clear();
     fwdBtn.disabled=true; backBtn.disabled=false;
-    if (statusEl) statusEl.textContent=`Forward: e = tanh(${vals.d.toFixed(3)}) = ${vals.e.toFixed(4)}`;
+    if (statusEl) statusEl.textContent=`前向：e = tanh(${vals.d.toFixed(3)}) = ${vals.e.toFixed(4)}`;
     render();
   }
 
@@ -683,7 +683,7 @@ function scaleCanvas(canvas, nativeW, nativeH) {
 
     function step() {
       if (backStep >= BACK_ORDER.length) {
-        if (statusEl) statusEl.textContent='Backprop complete — all gradients computed via chain rule.';
+        if (statusEl) statusEl.textContent='反向传播完成——所有梯度已通过链式法则计算完毕。';
         render(); return;
       }
       (BACK_EDGE_STEPS[backStep]||[]).forEach(e => litEdges.add(e));
@@ -763,7 +763,7 @@ function scaleCanvas(canvas, nativeW, nativeH) {
     ctx.beginPath(); ctx.moveTo(PAD.left, H-PAD.bottom); ctx.lineTo(W-PAD.right, H-PAD.bottom); ctx.stroke();
 
     ctx.fillStyle = '#697386'; ctx.font = '9px JetBrains Mono'; ctx.textAlign = 'center';
-    ctx.fillText('Training Steps →', W/2, H-4);
+    ctx.fillText('训练步数 →', W/2, H-4);
     ctx.save(); ctx.rotate(-Math.PI/2); ctx.fillText('Loss', -H/2, 12); ctx.restore();
   }
 
